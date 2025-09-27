@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shop Mini</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<header class="container">
+  <!-- Banner Slider -->
+  <section class="banner">
+    <div class="slider" id="bannerSlider"></div>
+
+    <button class="nav prev" id="bannerPrev" aria-label="Previous">‹</button>
+    <button class="nav next" id="bannerNext" aria-label="Next">›</button>
+
+    <div class="dots" id="bannerDots"></div>
+  </section>
+
+  <header class="container">
+    <div class="topbar">
+      <h1>Shop Mini</h1>
+      <div class="auth-actions">
+        <span id="authWelcome"></span>
+        <button id="btnOpenLogin" class="btn-primary">Đăng nhập</button>
+        <button id="btnOpenRegister" class="btn-primary" style="background:#3b82f6">Đăng ký</button>
+        <button id="btnLogout" class="btn-primary" style="display:none;background:#ef4444">Đăng xuất</button>
+      </div>
+    </div>
+
+  <!-- (các controls tìm kiếm/lọc giữ nguyên) -->
+    <nav class="toolbar">
+      <input id="search" placeholder="Tìm sản phẩm..." />
+      <select id="catFilter">
+        <option value="">Tất cả danh mục</option>
+      </select>
+      <input id="priceMin" type="number" placeholder="Giá từ" class="small-input" />
+      <input id="priceMax" type="number" placeholder="Giá đến" class="small-input"/>
+      <select id="sort">
+        <option value="newest">Mới nhất</option>
+        <option value="price_asc">Giá tăng dần</option>
+        <option value="price_desc">Giá giảm dần</option>
+        <option value="name_asc">Tên A→Z</option>
+        <option value="name_desc">Tên Z→A</option>
+        <option value="oldest">Cũ nhất</option>
+      </select>
+      <button id="btnSearch">Lọc</button>
+      <button id="btnReset" class="ghost">Xóa lọc</button>
+
+      <!-- 👇 Giỏ hàng mini nằm cùng hàng -->
+      <div class="cart-wrap">
+        <button id="btnCart" class="cart-btn" title="Giỏ hàng">
+          <span class="cart-icon">🛒</span>
+          <span id="cartCount">0</span>
+        </button>
+      </div> 
+    </nav>
+    
+    <!-- Panel giỏ hàng mini -->
+    <div id="cartPanel" class="cart-panel hidden">
+      <div class="cart-head">
+        <strong>Giỏ hàng</strong>
+        <button id="cartClose" class="x">✕</button>
+      </div>
+      <div id="cartItems" class="cart-items"></div>
+      <div class="cart-foot">
+        <div class="sum">
+          <span>Tạm tính</span>
+          <strong id="cartTotal">0 ₫</strong>
+        </div>
+        <div class="actions">
+          <button id="cartClear" class="ghost">Xóa giỏ</button>
+          <button id="cartCheckout" class="btn-primary">Thanh toán</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+<main class="container">
+  <div id="status" class="status"></div>
+
+  <section id="grid" class="grid"></section>
+
+  <div id="pagination" class="pagination">
+    <button id="prev">« Trước</button>
+    <span id="pageInfo"></span>
+    <button id="next">Sau »</button>
+  </div>
+</main>
+
+<footer class="container footnote">
+  API: <code>http://localhost:3000</code> • Frontend demo thuần HTML/CSS/JS
+</footer>
+
+<!-- Modal Đăng nhập -->
+<div id="loginModal" class="modal hidden">
+  <div class="modal-content">
+    <h3>Đăng nhập</h3>
+    <label>Email hoặc SĐT * <input id="lgUser" required></label>
+    <label>Mật khẩu * <input id="lgPass" type="password" required></label>
+    <div class="modal-actions">
+      <button id="btnDoLogin" class="btn-primary">Đăng nhập</button>
+      <button class="btnClose">Đóng</button>
+    </div>
+    <div id="lgStatus" class="status"></div>
+  </div>
+</div>
+
+<!-- Modal Đăng ký -->
+<div id="registerModal" class="modal hidden">
+  <div class="modal-content">
+    <h3>Đăng ký</h3>
+    <div class="grid2">
+      <label>Họ tên * <input id="rgName" required></label>
+      <label>Email <input id="rgEmail"></label>
+      <label>SĐT <input id="rgPhone"></label>
+      <label>Mật khẩu * <input id="rgPass" type="password" required></label>
+    </div>
+    <div class="modal-actions">
+      <button id="btnDoRegister" class="btn-primary">Tạo tài khoản</button>
+      <button class="btnClose">Đóng</button>
+    </div>
+    <div id="rgStatus" class="status"></div>
+  </div>
+</div>
+
+<!-- Modal Thanh toán -->
+<div id="checkoutModal" class="modal hidden">
+  <div class="modal-content">
+    <h3>Thanh toán</h3>
+    <div class="grid2">
+      <label>Họ tên * <input id="ckName" required></label>
+      <label>SĐT *  <input id="ckPhone" required></label>
+      <label style="grid-column:1/-1">Địa chỉ * <input id="ckAddress" required></label>
+      <label style="grid-column:1/-1">Ghi chú <input id="ckNote"></label>
+      <label>Phương thức
+        <select id="ckMethod">
+          <!-- … trong #checkoutModal, sau phần chọn phương thức -->
+          <div id="bankBox" class="bankbox hidden">
+            <h4>Chuyển khoản ngân hàng</h4>
+            <p><b>Ngân hàng:</b> Vietcombank (VCB)<br>
+              <b>Số TK:</b> <span id="bankAcc">0123456789</span><br>
+              <b>Chủ TK:</b> <span id="bankName">TRAN ANH</span>
+            </p>
+            <div class="qrwrap">
+              <img id="qrImg" alt="VietQR" />
+            </div>
+            <p><b>Nội dung CK:</b> <code id="qrNote">SM-xxxxxx</code></p>
+            <p class="muted">Vui lòng chuyển đúng số tiền và nội dung để tự động khớp đơn.</p>
+          </div>
+          <option value="cod">Thanh toán khi nhận hàng (COD)</option>
+          <option value="bank">Chuyển khoản</option>
+        </select>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button id="btnPlaceOrder" class="btn-primary">Đặt hàng</button>
+      <button class="btnClose">Đóng</button>
+    </div>
+    <div id="ckStatus" class="status"></div>
+  </div>
+</div>
+
+<!-- QR PAYMENT MODAL -->
+<div id="qrModal" class="modal hidden">
+  <div class="modal-content" style="max-width:520px">
+    <h3>Quét QR thanh toán</h3>
+    <div style="margin:.5rem 0 1rem; color:#9aa3af">
+      Mã đơn: <strong id="qrOrder">—</strong> • Số tiền: <strong id="qrAmount">—</strong>
+    </div>
+    <div style="display:flex; justify-content:center; margin:10px 0">
+      <img id="qrImg2" alt="VietQR" style="width:280px;height:auto;border-radius:8px;border:1px solid #374151" />
+    </div>
+    <div class="modal-actions">
+      <button id="qrCopy" class="btn-primary">Copy nội dung chuyển khoản</button>
+      <button id="qrClose">Đóng</button>
+    </div>
+    <div id="qrStatus" class="status"></div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+<footer class="footer">
+  <div class="footer-container">
+    <p><strong>Shop Mini</strong></p>
+    <p>Điện thoại: <a href="tel:0789645987">0789645987</a></p>
+    <p>Email: <a href="mailto:khoata6101@gmail.com">khoata6101@gmail.com</a></p>
+    <p>Facebook: <a href="https://www.facebook.com/share/14Hrwud5DQw/" target="_blank">https://www.facebook.com/share/14Hrwud5DQw/</a></p>
+    <p>© 2025 Shop Mini.</p>
+  </div>
+
+</footer>
+</body>
+</html>

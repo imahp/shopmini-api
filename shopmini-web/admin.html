@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Admin • Shop Mini</title>
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    body { max-width: 1100px; margin: 20px auto; padding: 0 12px; }
+    .row { display: flex; gap: 16px; }
+    .card { background:#111827; border-radius:12px; padding:12px; flex:1; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { padding:8px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left; }
+    input, select, textarea { width:100%; padding:8px; background:#0b1220; border:1px solid #26324a; border-radius:8px; color:#fff; }
+    .btn { padding:8px 12px; border-radius:8px; border:0; cursor:pointer; }
+    .btn-primary{ background:#22c55e; color:#001b12; }
+    .btn-ghost{ background:#1f2937; color:#e5e7eb; }
+    .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  </style>
+</head>
+<body>
+  <h1>Admin • Shop Mini</h1>
+  <div class="row">
+    <div class="card">
+      <h3>Tổng quan</h3>
+      <div id="overview">Đang tải...</div>
+    </div>
+    <div class="card">
+      <h3>Cấu hình</h3>
+      <label>Admin Key <input id="admKey" placeholder="supersecret"></label>
+      <button class="btn btn-ghost" onclick="saveKey()">Lưu</button>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:16px">
+    <div class="card">
+      <h3>Danh mục</h3>
+      <div class="grid2">
+        <input id="catName" placeholder="Tên">
+        <input id="catSlug" placeholder="Slug">
+        <input id="catSort" type="number" placeholder="SortOrder">
+        <select id="catActive"><option value="1">Active</option><option value="0">Inactive</option></select>
+        <textarea id="catDesc" placeholder="Mô tả"></textarea>
+        <button class="btn btn-primary" onclick="createCategory()">+ Thêm</button>
+      </div>
+      <table id="catTbl"><thead><tr><th>ID</th><th>Tên</th><th>Slug</th><th>Active</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+      <h3>Sản phẩm</h3>
+      <div class="grid2">
+        <input id="pName" placeholder="Tên">
+        <input id="pSlug" placeholder="Slug">
+        <input id="pPrice" type="number" placeholder="Giá">
+        <input id="pDiscount" type="number" placeholder="Giá KM">
+        <input id="pStock" type="number" placeholder="Tồn">
+        <input id="pSKU" placeholder="SKU">
+        <select id="pCat"></select>
+        <select id="pActive"><option value="1">Active</option><option value="0">Inactive</option></select>
+        <textarea id="pDesc" placeholder="Mô tả"></textarea>
+        <button class="btn btn-primary" onclick="createProduct()">+ Thêm</button>
+      </div>
+      <table id="pTbl"><thead><tr><th>ID</th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Đánh giá</th><th>A</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:16px">
+    <div class="card">
+      <h3>Đơn hàng</h3>
+      <table id="oTbl"><thead><tr><th>ID</th><th>Khách</th><th>Tiền</th><th>Trạng thái</th><th>Ngày</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <h3>Đánh giá mới nhất</h3>
+      <table id="rTbl"><thead><tr><th>ID</th><th>SP</th><th>Sao</th><th>Ngày</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+<script>
+const API = 'http://localhost:3000/api/admin';
+function getKey(){ return localStorage.getItem('ADMIN_KEY') || ''; }
+function saveKey(){ localStorage.setItem('ADMIN_KEY', document.getElementById('admKey').value.trim()); alert('Đã lưu'); loadAll(); }
+function auth(){ return { 'Content-Type':'application/json', 'x-admin-key': getKey() }; }
+function fmt(n){ return new Intl.NumberFormat('vi-VN').format(n); }
+
+async function jget(url){ const rs=await fetch(url,{headers:auth()}); if(!rs.ok) throw new Error(await rs.text()); return rs.json(); }
+async function jpost(url,body){ const rs=await fetch(url,{method:'POST',headers:auth(),body:JSON.stringify(body)}); if(!rs.ok) throw new Error(await rs.text()); return rs.json();}
+async function jput(url,body){ const rs=await fetch(url,{method:'PUT',headers:auth(),body:JSON.stringify(body)}); if(!rs.ok) throw new Error(await rs.text()); return rs.json();}
+async function jdel(url){ const rs=await fetch(url,{method:'DELETE',headers:auth()}); if(!rs.ok) throw new Error(await rs.text()); return rs.json(); }
+
+async function loadOverview(){
+  document.getElementById('admKey').value = getKey();
+  const d = await jget(API+'/overview');
+  document.getElementById('overview').textContent =
+    `SP: ${d.Products} • Danh mục: ${d.Categories} • ĐH: ${d.Orders} • User: ${d.Users} • Review: ${d.Reviews}`;
+}
+
+async function loadCategories(){
+  const items = await jget(API+'/categories');
+  // fill table
+  const tb = document.querySelector('#catTbl tbody'); tb.innerHTML='';
+  items.forEach(c=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${c.CategoryID}</td><td>${c.Name}</td><td>${c.Slug}</td><td>${c.IsActive? '✓':''}</td>
+                    <td><button class="btn btn-ghost" onclick="delCat(${c.CategoryID})">Xóa</button></td>`;
+    tb.appendChild(tr);
+  });
+  // fill product form categories
+  const sel = document.getElementById('pCat'); sel.innerHTML='';
+  items.filter(x=>x.IsActive).forEach(c=>{
+    const o=document.createElement('option'); o.value=c.CategoryID; o.textContent=c.Name; sel.appendChild(o);
+  });
+}
+
+async function createCategory(){
+  const body = {
+    Name: catName.value.trim(), Slug: catSlug.value.trim(),
+    Description: catDesc.value.trim(), SortOrder: Number(catSort.value||0),
+    IsActive: Number(catActive.value)
+  };
+  await jpost(API+'/categories', body);
+  catName.value=catSlug.value=catDesc.value=''; catSort.value='';
+  await loadCategories();
+}
+
+async function delCat(id){
+  if(!confirm('Xóa danh mục?')) return;
+  try { await jdel(API+'/categories/'+id); loadCategories(); }
+  catch(e){ alert('Không xóa được: còn sản phẩm thuộc danh mục này.'); }
+}
+
+async function loadProducts(){
+  const d = await jget(API+'/products?page=1&pageSize=50');
+  const tb = document.querySelector('#pTbl tbody'); tb.innerHTML='';
+  d.items.forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${p.ProductID}</td><td>${p.Name}</td><td>${p.CategoryName}</td>
+                    <td>${fmt(p.Price)}</td><td>${p.RatingAvg} (${p.RatingCount})</td>
+                    <td>${p.IsActive? '✓':''}</td>
+                    <td>
+                      <button class="btn btn-ghost" onclick="softDel(${p.ProductID})">Ẩn</button>
+                    </td>`;
+    tb.appendChild(tr);
+  });
+}
+
+async function createProduct(){
+  const body = {
+    Name: pName.value.trim(), Slug: pSlug.value.trim(),
+    Description: pDesc.value.trim(),
+    CategoryID: Number(pCat.value), Price: Number(pPrice.value||0),
+    DiscountPrice: Number(pDiscount.value||0), Stock: Number(pStock.value||0),
+    SKU: pSKU.value.trim(), IsActive: Number(pActive.value)
+  };
+  await jpost(API+'/products', body);
+  pName.value=pSlug.value=pDesc.value=pPrice.value=pDiscount.value=pStock.value=pSKU.value='';
+  await loadProducts(); await loadOverview();
+}
+
+async function softDel(id){ if(!confirm('Ẩn sản phẩm này?')) return; await jdel(API+'/products/'+id); loadProducts(); }
+
+async function loadOrders(){
+  const d = await jget(API+'/orders?page=1&pageSize=20');
+  const tb = document.querySelector('#oTbl tbody'); tb.innerHTML='';
+  d.items.forEach(o=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${o.OrderID}</td><td>${o.FullName}</td><td>${fmt(o.GrandTotal)}</td>
+                    <td>${o.Status}</td><td>${new Date(o.CreatedAt).toLocaleString()}</td>
+                    <td>
+                      <button class="btn btn-ghost" onclick="setStatus(${o.OrderID},'paid')">Đánh dấu đã thu</button>
+                    </td>`;
+    tb.appendChild(tr);
+  });
+}
+async function setStatus(id, st){ await jput(API+'/orders/'+id+'/status', { status: st }); loadOrders(); }
+
+async function loadReviews(){
+  const d = await jget(API+'/reviews?page=1&pageSize=20');
+  const tb = document.querySelector('#rTbl tbody'); tb.innerHTML='';
+  d.items.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${r.ReviewID}</td><td>${r.ProductName}</td><td>${r.Stars}</td>
+                    <td>${new Date(r.CreatedAt).toLocaleString()}</td>
+                    <td><button class="btn btn-ghost" onclick="delReview(${r.ReviewID})">Xóa</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+async function delReview(id){ if(!confirm('Xóa đánh giá?')) return; await jdel(API+'/reviews/'+id); loadReviews(); }
+
+async function loadAll(){
+  try {
+    await Promise.all([loadOverview(), loadCategories(), loadProducts(), loadOrders(), loadReviews()]);
+  } catch(e){ alert('Lỗi xác thực hoặc server: ' + e.message); }
+}
+loadAll();
+</script>
+</body>
+</html>
